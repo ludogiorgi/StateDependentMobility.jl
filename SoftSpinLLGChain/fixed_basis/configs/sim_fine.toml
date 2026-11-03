@@ -1,0 +1,30 @@
+# Fixed recording protocol and model metadata for run_simulate_fine.jl.
+# The integration step is 2.5e-5; initial noise is 0.03 and branch signs alternate.
+# SPIN_REF may instead select metadata from an existing spin trajectory file.
+[metadata]
+J = 0.35
+K = 0.5
+N = 12
+T = 10138.860499999999
+Theta = 0.2
+alpha_parallel = 0.03
+alpha_perp = 0.25
+burnin_fraction = 0.1
+constraints = "none; unconstrained soft spins, periodic lattice"
+decorrelation_observables = "global transverse magnetization Mx, My from pilot trajectory"
+dt = 0.00025
+eps = 0.01
+gamma = 4.0
+lambda = 10.0
+model_name = "SoftSpinLLGChain"
+mstar = 1.0
+ntrajectories = 72
+production_uncorrelated_count = 2777.7699999999995
+save_dt = 0.0365
+save_every = 146
+seed = 20260507
+snapshots_per_decorrelation = 100.00000000000001
+state_dimension = 36
+state_ordering = "site-major: site1_mx, site1_my, site1_mz, site2_mx, ..."
+t1 = 10138.860499999999
+t_D = 3.6500000000000004

@@ -16,5 +16,33 @@ jobs:
       - uses: julia-actions/setup-julia@v3
         with:
           version: "1.11"
-      - name: Validate tracked sources and public boundary
+      - name: Validate release source files
         run: julia --color=yes test/runtests.jl
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Compile Python sources
+        run: python -m compileall -q scores paper_figures SoftSpinLLGChain/fixed_basis/dtstudy
+      - name: Check shell syntax
+        run: for script in scores/*.sh paper_figures/*.sh; do sh -n "$script"; done
+  numerical-checks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - project: 2D/fixed_basis
+            script: 2D/fixed_basis/km/validate_estimators.jl
+          - project: SoftSpinLLGChain/fixed_basis
+            script: SoftSpinLLGChain/fixed_basis/km/validate_rotation.jl
+          - project: SoftSpinLLGChain/fixed_basis
+            script: test/spin_reference.jl
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1.11"
+      - uses: julia-actions/cache@v2
+      - name: Install Julia dependencies
+        run: julia --project=${{ matrix.project }} -e 'using Pkg; Pkg.instantiate()'
+      - name: Validate numerical identities
+        run: julia --project=${{ matrix.project }} --color=yes ${{ matrix.script }}

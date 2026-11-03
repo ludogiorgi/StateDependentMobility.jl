@@ -40,8 +40,9 @@ using Statistics
 using TOML
 
 include(joinpath(@__DIR__, "src", "figure_style.jl"))
+include(joinpath(@__DIR__, "..", "scores", "EnergyScore.jl"))
 
-const DEFAULT_PARAM_FILE = joinpath(@__DIR__, "fit_dm.toml")
+const DEFAULT_PARAM_FILE = joinpath(@__DIR__, "fit_dm_iscore.toml")
 const DEFAULT_TRAIN_OBS_INDICES = (3, 4, 5)
 const DEFAULT_TRAIN_COORD_INDICES = (1, 2)
 const TRAINING_TARGET_SOURCE = "A_data = Gamma - Cdot_data"
@@ -54,6 +55,7 @@ struct FitDMParams
     plain_score_bson::String
     joint_score_bson::String
     burnin_fraction::Float64
+    t_decorrelation_fallback::Union{Nothing, Float64}
     tau_min::Float64
     force_recompute_phi::Bool
     lag_stride::Int
@@ -352,6 +354,7 @@ function load_params(path::AbstractString)
         String(data_cfg["plain_score_bson"]),
         String(data_cfg["joint_score_bson"]),
         Float64(data_cfg["burnin_fraction"]),
+        haskey(data_cfg, "t_decorrelation_fallback") ? Float64(data_cfg["t_decorrelation_fallback"]) : nothing,
         Float64(data_cfg["tau_min"]),
         Bool(get(data_cfg, "force_recompute_phi", false)),
         Int(eval_cfg["lag_stride"]),
@@ -500,9 +503,19 @@ function load_state_tensor(path::AbstractString)
     return times, states
 end
 
-function build_pair_sampler(path::AbstractString, burnin_fraction::Float64, tau_min::Float64, lag_stride::Int)
+function build_pair_sampler(path::AbstractString, burnin_fraction::Float64, tau_min::Float64, lag_stride::Int;
+        t_decorrelation_fallback::Union{Nothing, Float64}=nothing)
     times, states = load_state_tensor(path)
-    t_decorrelation = read(h5open(path, "r")["/statistics/correlations/t_decorrelation"])
+    t_decorrelation = h5open(path, "r") do file
+        key = "/statistics/correlations/t_decorrelation"
+        if haskey(file, key)
+            return Float64(read(file[key]))
+        end
+        require_condition(t_decorrelation_fallback !== nothing,
+            "Missing t_decorrelation statistic: set data.t_decorrelation_fallback in the fit config.")
+        return t_decorrelation_fallback
+    end
+    require_condition(isfinite(t_decorrelation) && t_decorrelation > 0.0, "t_decorrelation must be positive and finite.")
     save_dt = length(times) > 1 ? (times[2] - times[1]) : 0.0
     require_condition(save_dt > 0.0, "Saved dt must be positive.")
     start_idx = burnin_start_index(length(times), burnin_fraction)
@@ -530,6 +543,11 @@ function load_affine_model_metadata(path::AbstractString)
 end
 
 function load_models(plain_path::AbstractString, joint_path::AbstractString, device::DeviceConfig)
+    if endswith(lowercase(joint_path), ".h5") || endswith(lowercase(joint_path), ".hdf5")
+        plain_model = EnergyScore.load_stationary(plain_path)
+        joint_model = EnergyScore.load_conditional(joint_path)
+        return plain_model, joint_model, Dict(:tau_min => 0.0, :tau_max => joint_model.tmax)
+    end
     plain_data = BSON.load(plain_path)
     joint_data = BSON.load(joint_path)
     plain_model = to_device(plain_data[:host_model], device)
@@ -679,6 +697,15 @@ function evaluate_plain_score(model, points::AbstractMatrix{Float32}, batch_size
     return out
 end
 
+function evaluate_plain_score(model::EnergyScore.Stationary2D, points::AbstractMatrix{Float32}, batch_size::Int, device::DeviceConfig)
+    out = Matrix{Float32}(undef, 2, size(points, 2))
+    for start in 1:batch_size:size(points, 2)
+        stop = min(start + batch_size - 1, size(points, 2))
+        out[:, start:stop] .= model(@view points[:, start:stop])
+    end
+    return out
+end
+
 function evaluate_conditional_score(plain_model, joint_model, x0::AbstractMatrix{Float32}, xt::AbstractMatrix{Float32}, tnorm::Float32,
         score_batch_size::Int, joint_batch_size::Int, device::DeviceConfig)
     n = size(x0, 2)
@@ -695,6 +722,19 @@ function evaluate_conditional_score(plain_model, joint_model, x0::AbstractMatrix
         joint_input[5, :] .= tnorm
         joint_score = Float32.(to_host(joint_model(to_device(joint_input, device))))
         cond[:, start:stop] .= joint_score[1:2, :] .- stat_score[:, start:stop]
+    end
+    return cond
+end
+
+"""Conditional score of the local energy network, with normalized time tau / tmax."""
+function evaluate_conditional_score(plain_model, joint_model::EnergyScore.Conditional2D, x0::AbstractMatrix{Float32},
+        xt::AbstractMatrix{Float32}, tnorm::Float32, score_batch_size::Int, joint_batch_size::Int, device::DeviceConfig)
+    tau = Float64(tnorm) * joint_model.tmax
+    n = size(x0, 2)
+    cond = Matrix{Float32}(undef, 2, n)
+    for start in 1:joint_batch_size:n
+        stop = min(start + joint_batch_size - 1, n)
+        cond[:, start:stop] .= Float32.(EnergyScore.score(joint_model, x0[:, start:stop], xt[:, start:stop], tau))
     end
     return cond
 end
@@ -2528,7 +2568,8 @@ function run_pipeline(param_file::AbstractString)
     @printf("Analysis device: %s\n", device.name)
 
     plain_model, joint_model, joint_meta = load_models(plain_bson, joint_bson, device)
-    sampler = build_pair_sampler(input_hdf5, params.burnin_fraction, params.tau_min, params.lag_stride)
+    sampler = build_pair_sampler(input_hdf5, params.burnin_fraction, params.tau_min, params.lag_stride;
+        t_decorrelation_fallback=params.t_decorrelation_fallback)
     phi_est = load_or_estimate_phi_from_data(phi_bson, params.force_recompute_phi,
         sampler.states, sampler.times, sampler.start_idx)
     obs_ctx = build_observable_context(sampler.states, sampler.start_idx)
@@ -2788,9 +2829,8 @@ function require_managed_table(raw::Dict{String, Any}, key::String)
     return string_any_dict(raw[key])
 end
 
-function existing_run_dir_for_config(param_file::AbstractString)
+function existing_run_dir_for_config(param_file::AbstractString, runs_root::AbstractString=joinpath(@__DIR__, "runs"))
     dir = dirname(abspath(param_file))
-    runs_root = joinpath(@__DIR__, "runs")
     if dirname(dir) == runs_root && occursin(r"^run_\d{3}$", basename(dir))
         return dir
     end
@@ -2808,10 +2848,11 @@ function next_run_dir(runs_root::AbstractString)
     return joinpath(runs_root, @sprintf("run_%03d", max_id + 1))
 end
 
-function managed_run_paths(param_file::AbstractString)
-    existing_dir = existing_run_dir_for_config(param_file)
+function managed_run_paths(param_file::AbstractString, raw::AbstractDict=TOML.parsefile(param_file))
+    runs_root = repo_resolve_path(String(get(get(raw, "run", Dict()), "runs_root", "runs")))
+    existing_dir = existing_run_dir_for_config(param_file, runs_root)
     reused_existing_dir = existing_dir !== nothing
-    run_dir = reused_existing_dir ? existing_dir : next_run_dir(joinpath(@__DIR__, "runs"))
+    run_dir = reused_existing_dir ? existing_dir : next_run_dir(runs_root)
     figure_dir = joinpath(run_dir, "figures")
     data_dir = joinpath(run_dir, "data")
     mkpath(figure_dir)

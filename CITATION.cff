@@ -1,6 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the associated paper."
 title: "StateDependentMobility.jl"
+repository-code: "https://github.com/ludogiorgi/StateDependentMobility.jl"
 authors:
   - family-names: "Giorgini"
     given-names: "Ludovico T."
@@ -8,7 +9,7 @@ year: 2026
 license: "BSD-3-Clause"
 preferred-citation:
   type: article
-  title: "Conditional Score-Based Modeling of Effective Langevin Dynamics"
+  title: "Score-Based Modeling of Effective Langevin Dynamics with State-Dependent Mobility"
   authors:
     - family-names: "Giorgini"
       given-names: "Ludovico T."

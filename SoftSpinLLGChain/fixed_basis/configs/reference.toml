@@ -1,0 +1,26 @@
+# Shared assessment protocol for all local-spin mobility errors.
+# The constant block is the fitted, axially projected Phi used for field-map
+# comparisons, stored at its Float32 checkpoint precision and promoted to Float64.
+# Its transverse, axial and xy-skew entries are frozen numerical reference values;
+# they differ from the rounded constant coefficients of the forward comparison.
+[constant_mobility]
+block = [
+    [0.042024485766887665, -0.00490284338593483, 0.0],
+    [0.00490284338593483, 0.042024485766887665, 0.0],
+    [0.0, 0.0, 0.03087826445698738],
+]
+
+[sampling]
+seed = 20260521
+burnin_fraction = 0.10
+frames = 500
+histogram_stride = 37
+
+[grid]
+mz_min = -1.25
+mz_max = 1.25
+mperp_min = 0.0
+mperp_max = 1.25
+n_mz = 121
+n_mperp = 91
+support_density_fraction = 0.025

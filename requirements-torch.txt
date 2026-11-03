@@ -1,0 +1,4 @@
+-r requirements.txt
+# Install the PyTorch build appropriate for the target CPU/CUDA platform.
+# GPU experiments used the CUDA 12.8 build (cu128).
+torch==2.11.0

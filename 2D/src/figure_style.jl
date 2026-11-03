@@ -1,16 +1,4 @@
-#! Shared GLMakie theme + helpers used by sim.jl, score.jl, joint_score.jl,
-#! fit_dm.jl, and src/mobility_forward_validation.jl. Provides:
-#!   - `ensure_display!()`     : transparently spins up Xvfb on headless boxes
-#!                               so GLMakie can create an OpenGL context.
-#!   - `STYLE_*` color constants
-#!   - `STYLE_DIVERGING` / `STYLE_SEQUENTIAL` colormaps
-#!   - `unified_theme()`       : the publication-quality Makie theme used everywhere
-#!   - `panel_grid_dims`       : adaptive (rows, cols) for variable-panel layouts
-#!   - `text_panel!`           : drops a multi-line annotation block into a Figure cell
-#!   - `figure_title!`         : adds a centered, bold figure-level title
-#!   - `with_scaled_figure_style`: temporarily rescales typography for large figures
-#!   - `observable_latex` / `latex_channel_label`: safe LaTeX label helpers
-#!   - `apply_unified_theme!()`: convenience that calls `set_theme!(unified_theme())`
+# Figure styling for the neural mobility fit and forward diagnostics.
 
 function ensure_display!()
     if haskey(ENV, "DISPLAY") && !isempty(ENV["DISPLAY"])
@@ -23,7 +11,7 @@ function ensure_display!()
         return nothing
     end
     display_num = get(ENV, "STATEDEP_XVFB_DISPLAY", ":99")
-    lock_path = "/tmp/.X" * lstrip(display_num, ':') * "-lock"
+    lock_path = joinpath(get(ENV, "X11_LOCK_DIR", tempdir()), ".X" * lstrip(display_num, ':') * "-lock")
     if !isfile(lock_path)
         @info "Starting Xvfb for headless GLMakie rendering" display=display_num
         try

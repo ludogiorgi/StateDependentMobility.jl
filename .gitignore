@@ -2,12 +2,12 @@
 **/data/
 **/Data/
 **/models/
+**/checkpoints/
 **/figures/
 **/logs/
 **/output/
 **/outputs/
 **/runs/
-runs/
 _local_archive/
 
 # Julia local/build artifacts
@@ -19,8 +19,13 @@ _local_archive/
 *.so
 *.dylib
 *.dll
+*.o
+*.a
 
-# Python/editor/cache artifacts
+# Python environments, caches, and editor files
+.venv/
+.venv-*/
+venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -29,11 +34,12 @@ __pycache__/
 .ipynb_checkpoints/
 .vscode/
 .idea/
+.DS_Store
 *.swp
 *.swo
 *~
 
-# LaTeX and manuscript artifacts
+# Typesetting products
 *.tex
 *.bib
 *.sty
@@ -46,16 +52,16 @@ __pycache__/
 *.fls
 *.lof
 *.log
+*.log.*
 *.lot
 *.out
 *.run.xml
 *.synctex.gz
 *.toc
 *.xdv
-manuscript/
-paper/
+*.done
 
-# Generated binaries and archives
+# Generated binaries, arrays, model weights, and archives
 *.pdf
 *.png
 *.jpg
@@ -65,23 +71,23 @@ paper/
 *.h5
 *.hdf5
 *.bson
+*.jld
 *.jld2
 *.npy
 *.npz
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.mat
 *.csv
 *.tsv
+*.parquet
+*.arrow
+*.sqlite
+*.db
 *.zip
 *.tar
 *.tar.gz
-
-# Keep source-controlled documentation assets where explicitly wanted.
-!README.md
-!docs/**/*.md
-
-# Keep source/configuration files.
-!**/*.jl
-!**/*.toml
-!**/*.md
-
-# Local notes are not repository documentation.
-prompts.md
+*.tgz

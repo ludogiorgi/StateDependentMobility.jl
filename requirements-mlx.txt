@@ -1,0 +1,4 @@
+-r requirements.txt
+# Score training and MLX mobility/forward programs require Apple silicon and Metal.
+mlx==0.32.4
+mlx-metal==0.32.4

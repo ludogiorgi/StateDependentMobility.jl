@@ -1,81 +1,78 @@
 # StateDependentMobility.jl
 
-Julia code for the benchmark pipelines used in:
+Code accompanying Ludovico T. Giorgini, *Score-Based Modeling of Effective
+Langevin Dynamics with State-Dependent Mobility* (2026; arXiv:2604.23952).
+The two numerical benchmarks compare fixed-basis and neural mobility
+calibration, validate forward dynamics and assess Kramers–Moyal estimators.
+The CIR example is analytic.
 
-Ludovico T. Giorgini, "Conditional Score-Based Modeling of Effective Langevin
-Dynamics", arXiv:2604.23952, 2026.
+## Installation
 
-The public repository contains the lightweight source code and configuration
-files needed to reproduce the paper benchmarks. Large generated artifacts
-(`*.h5`, `*.bson`, figures, logs, and trained checkpoints) are intentionally not
-tracked.
-
-## Contents
-
-- `2D/`: two-dimensional reference benchmark.
-- `SoftSpinLLGChain/`: soft-spin chain benchmark and manuscript-result configs.
-- `ScoreUNet1D.jl/`: vendored paper-support snapshot of the periodic 1D U-Net
-  backbone. It was imported from the `sdm-paper-2026-06` release and is now
-  versioned with this repository so the published code remains self-contained.
-
-## Setup
-
-Clone the repository:
+Use Julia 1.11 and Python 3.12. From the repository root:
 
 ```bash
-git clone https://github.com/ludogiorgi/StateDependentMobility.jl.git
-cd StateDependentMobility.jl
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
+julia --project=2D/fixed_basis -e 'using Pkg; Pkg.instantiate()'
+julia --project=SoftSpinLLGChain/fixed_basis -e 'using Pkg; Pkg.instantiate()'
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-mlx.txt -r requirements-torch.txt
 ```
 
-## Workflows
+Score training and the main spin mobility trainer use MLX on Apple silicon
+with Metal. PyTorch handles the sampling-interval mobility fits and spin
+forward simulations; the GPU experiments used PyTorch 2.11.0 with CUDA 12.8.
+Install the appropriate PyTorch build for the target platform. Analysis-only
+Python dependencies are in `requirements.txt`.
 
-Run commands from the repository root.
+Figure rendering requires LaTeX with `lmodern`. Julia GLMakie diagnostics
+require a display or Xvfb; `X11_LOCK_DIR` selects its temporary lock directory.
+Each Julia environment has a pinned manifest.
 
-```bash
-julia --project=. --threads auto 2D/sim.jl 2D/sim.toml
-julia --project=. --threads auto 2D/score.jl 2D/score.toml
-julia --project=. --threads auto 2D/joint_score.jl 2D/joint_score.toml
-julia --project=. --threads auto 2D/fit_dm.jl 2D/fit_dm.toml
-```
+## Reproduction order
 
-For the soft-spin benchmark, the core entry points are:
+Run commands from this directory. The linked instructions give all commands
+from simulation through the final figure, including intermediate products.
+Full data generation, training and forward ensembles require substantial compute.
 
-```bash
-julia --project=. --threads auto SoftSpinLLGChain/code/sim.jl SoftSpinLLGChain/configs/sim.toml
-julia --project=. --threads auto SoftSpinLLGChain/code/score.jl SoftSpinLLGChain/configs/score.toml
-julia --project=. --threads auto SoftSpinLLGChain/code/fit_Phi.jl SoftSpinLLGChain/configs/fit_Phi.toml
-julia --project=. --threads auto SoftSpinLLGChain/code/cond_score.jl SoftSpinLLGChain/configs/cond_score.toml
-julia --project=. --threads auto SoftSpinLLGChain/code/fit_dM.jl SoftSpinLLGChain/configs/mobility11_analytic_fullcache_nosignal_gpu0.toml
-```
+| Order | Paper result | Instructions and principal entry points |
+| --- | --- | --- |
+| 1 | Sec. 3.2: observations, scores and basis selection; Appendix S2–S3 | [2D](2D/fixed_basis/README.md): `run_simulate.jl`, `run_poly_score.jl`, `train_manuscript_scores.sh 2d`, `run_grid_lagsums.jl`, `run_grid_analyze.jl`. |
+| 2 | Sec. 3.2: main neural mobility, calibration and forward validation; Appendix S5.2 | [2D](2D/fixed_basis/README.md): `2D/fit_dm.jl 2D/fit_dm_iscore.toml`, then `paper_figures/render_2d.sh`. |
+| 3 | Sec. 3.2: sampling-interval comparison; Appendix S4 | [2D](2D/fixed_basis/README.md): `export_neural_truth.jl`, `scores/run_sampling_torch.sh 2d`, `scores/run_sampling_2d_eval.sh`. |
+| 4 | Sec. 3.3: observations, scores, reference maps and fixed-basis calibration | [Spin](SoftSpinLLGChain/fixed_basis/README.md): `scores/train_manuscript_scores.sh spin`, then `scores/run_spin_fine.sh`. |
+| 5 | Sec. 3.3: neural mobility, sampling study and forward validation; Appendix S4–S5 | [Spin](SoftSpinLLGChain/fixed_basis/README.md): `scores/run_spin_manuscript.sh`, `scores/run_sampling_torch.sh spin`, `scores/run_spin_fine_forward.sh`, `paper_figures/render_spin.sh`. |
+| 6 | Both sampling figures | `paper_figures/render_sampling.sh`, after orders 3 and 5. |
+| 7 | Conditional-score integration-by-parts checks in Appendix S3/S5 | [Scores](scores/README.md): `scores/cond_diagnostics.py`. |
 
-The soft-spin manuscript result manifests are in:
+[Figure export](paper_figures/README.md) maps every renderer to its manuscript
+filename. [Scores](scores/README.md) specifies training budgets, warm starts,
+checkpoint selection and conditional-score checks. Calibration implementation
+is in `2D/fixed_basis/src/` and `SoftSpinLLGChain/fixed_basis/src/`.
 
-```text
-SoftSpinLLGChain/stationary_score_repair/score_s020_protocol/cond_finetune/manuscript_figure_sets/
-```
+## Data and output locations
 
-The primary paper branch is `data_epoch240_best_corr`. The comparison branches
-are `data_stein270_best_corr` and `phys_score_11obs_cond`.
+Seeded programs generate trajectories and weights; those large files are not
+part of the source distribution. All generated products go into ignored
+`output/` directories. `CSM_2D_DATA` and `SPIN_DATA` select Python observation
+files; `SPIN_REF` selects spin simulation metadata and reference-step data.
+`SPIN_REFERENCE` selects the spin map bundle. Shell drivers accept `PY`, `J`
+and, where applicable, `THREADS`. Configuration paths are relative to the
+configuration file. Run directories are numbered; use `NEURAL_MODEL` to select
+the main 2D model if its run number differs from the default `run_001`.
 
-These three branches represent distinct comparisons reported in the paper. The
-repository intentionally excludes abandoned finetunes, rejected continuations,
-obsolete target-estimation configurations, raw experiment products, and
-alternate file versions.
-
-## Validation
-
-Run the lightweight public-source checks with Julia 1.11:
+## Validation and citation
 
 ```bash
 julia test/runtests.jl
+python -m compileall -q scores paper_figures SoftSpinLLGChain/fixed_basis/dtstudy
+for script in scores/*.sh paper_figures/*.sh; do sh -n "$script"; done
+julia --project=2D/fixed_basis 2D/fixed_basis/km/validate_estimators.jl
+julia --project=SoftSpinLLGChain/fixed_basis SoftSpinLLGChain/fixed_basis/km/validate_rotation.jl
+julia --project=SoftSpinLLGChain/fixed_basis test/spin_reference.jl
 ```
 
-The checks parse every tracked Julia and TOML source file and enforce the public
-repository boundary. Full training and forward experiments require the compute
-resources and datasets described by their selected configurations.
-
-## Citation and license
-
-Citation metadata are provided in `CITATION.cff`. The source code is available
-under the BSD 3-Clause License; see `LICENSE`.
+The source checks validate syntax, configuration, local includes and environment
+consistency without training. The numerical checks use synthetic diffusion and
+rotation problems. CI runs both kinds of checks. Citation metadata are in
+[CITATION.cff](CITATION.cff); the code uses the [BSD 3-Clause License](LICENSE).
