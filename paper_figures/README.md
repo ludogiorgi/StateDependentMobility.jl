@@ -44,3 +44,6 @@ The sampling driver selects shared-score mobility fits, drift-centered
 score-free KM, spin in-plane targets, the slow-observable `q=16` correction and
 stationary moment/density floors. Correlation errors use centered covariances
 scaled by observed standard deviations for every model.
+
+[Appendix S6](../gls/README.md) uses a separate renderer. After its fits and
+forward simulations, `sh gls/run.sh figures` produces Table S2 and Figs. S3–S5.

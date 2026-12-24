@@ -63,6 +63,7 @@ end
         "paper_figures/render_2d.sh", "paper_figures/render_spin.sh", "paper_figures/render_sampling.sh",
         "scores/train_manuscript_scores.sh", "scores/run_sampling_torch.sh", "scores/run_sampling_2d_eval.sh",
         "scores/run_spin_fine.sh", "scores/run_spin_fine_forward.sh", "scores/run_spin_manuscript.sh",
+        "scores/run_spin_paths.py", "gls/run.sh", "gls/fit.py", "gls/simulate.py", "gls/figures.py",
         "scores/cond_diagnostics.py", "2D/fit_dm.jl", "2D/fit_dm_iscore.toml",
         "SoftSpinLLGChain/fixed_basis/export_spin_reference.jl",
         "SoftSpinLLGChain/fixed_basis/configs/reference.toml",

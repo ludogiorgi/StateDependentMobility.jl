@@ -60,10 +60,15 @@ See [scores](../../scores/README.md) for all budgets and selection settings.
 
 ```bash
 sh scores/run_spin_fine_forward.sh
+python scores/run_spin_paths.py
 sh paper_figures/render_spin.sh
 # After completing the 2D sampling study:
 sh paper_figures/render_sampling.sh
 ```
+
+`run_spin_paths.py` adds the remaining 54 forward simulations for Fig. 6(e–g)
+to `spin_forward_all_sw.bson`. Each batch contains 18 models. Divergent runs
+are recorded separately from missing data.
 
 Forward comparisons use 288 trajectories, duration 500, burn-in 50 and Heun
 drift with Itô noise. Fixed-basis and KM simulations use seed 2026; neural runs

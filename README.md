@@ -41,9 +41,10 @@ Full data generation, training and forward ensembles require substantial compute
 | 2 | Sec. 3.2: main neural mobility, calibration and forward validation; Appendix S5.2 | [2D](2D/fixed_basis/README.md): `2D/fit_dm.jl 2D/fit_dm_iscore.toml`, then `paper_figures/render_2d.sh`. |
 | 3 | Sec. 3.2: sampling-interval comparison; Appendix S4 | [2D](2D/fixed_basis/README.md): `export_neural_truth.jl`, `scores/run_sampling_torch.sh 2d`, `scores/run_sampling_2d_eval.sh`. |
 | 4 | Sec. 3.3: observations, scores, reference maps and fixed-basis calibration | [Spin](SoftSpinLLGChain/fixed_basis/README.md): `scores/train_manuscript_scores.sh spin`, then `scores/run_spin_fine.sh`. |
-| 5 | Sec. 3.3: neural mobility, sampling study and forward validation; Appendix S4–S5 | [Spin](SoftSpinLLGChain/fixed_basis/README.md): `scores/run_spin_manuscript.sh`, `scores/run_sampling_torch.sh spin`, `scores/run_spin_fine_forward.sh`, `paper_figures/render_spin.sh`. |
+| 5 | Sec. 3.3: neural mobility, sampling study and forward validation; Appendix S4–S5 | [Spin](SoftSpinLLGChain/fixed_basis/README.md): `scores/run_spin_manuscript.sh`, `scores/run_sampling_torch.sh spin`, `scores/run_spin_fine_forward.sh`, `python scores/run_spin_paths.py`, `paper_figures/render_spin.sh`. |
 | 6 | Both sampling figures | `paper_figures/render_sampling.sh`, after orders 3 and 5. |
 | 7 | Conditional-score integration-by-parts checks in Appendix S3/S5 | [Scores](scores/README.md): `scores/cond_diagnostics.py`. |
+| 8 | Appendix S6, Table S2 and Figs. S3–S5 | [GLS analysis](gls/README.md) after steps 1, 3, 4 and 5. |
 
 [Figure export](paper_figures/README.md) maps every renderer to its manuscript
 filename. [Scores](scores/README.md) specifies training budgets, warm starts,
@@ -65,8 +66,8 @@ the main 2D model if its run number differs from the default `run_001`.
 
 ```bash
 julia test/runtests.jl
-python -m compileall -q scores paper_figures SoftSpinLLGChain/fixed_basis/dtstudy
-for script in scores/*.sh paper_figures/*.sh; do sh -n "$script"; done
+python -m compileall -q gls scores paper_figures SoftSpinLLGChain/fixed_basis/dtstudy
+for script in gls/*.sh scores/*.sh paper_figures/*.sh; do sh -n "$script"; done
 julia --project=2D/fixed_basis 2D/fixed_basis/km/validate_estimators.jl
 julia --project=SoftSpinLLGChain/fixed_basis SoftSpinLLGChain/fixed_basis/km/validate_rotation.jl
 julia --project=SoftSpinLLGChain/fixed_basis test/spin_reference.jl
